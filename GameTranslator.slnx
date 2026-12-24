@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/GameTranslator.Core/GameTranslator.Core.csproj" />
+  <Project Path="src/GameTranslator.App/GameTranslator.App.csproj" />
+  <Project Path="tests/GameTranslator.Core.Tests/GameTranslator.Core.Tests.csproj" />
+</Solution>

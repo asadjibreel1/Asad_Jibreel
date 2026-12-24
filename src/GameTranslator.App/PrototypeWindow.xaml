@@ -1,0 +1,11 @@
+<Window x:Class="GameTranslator.App.PrototypeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="مترجم الألعاب - نسخة تجريبية" SizeToContent="Height" Width="460" ResizeMode="CanMinimize"
+        FontFamily="Segoe UI" FontSize="16" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="24" FlowDirection="RightToLeft">
+        <TextBlock TextWrapping="Wrap" Text="خلي هالشاشة مفتوحة، وافتح اللعبة، واكبس Ctrl + Alt + T. كبسة ثانية بتخفي المربع." />
+        <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,16,0,0" Foreground="#555" />
+        <Button Content="افتح مجلد الصور" Margin="0,16,0,0" Padding="12,8" Click="OpenSamples" />
+    </StackPanel>
+</Window>
