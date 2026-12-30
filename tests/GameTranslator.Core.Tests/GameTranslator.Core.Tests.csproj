@@ -10,4 +10,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/GameTranslator.Core/GameTranslator.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
