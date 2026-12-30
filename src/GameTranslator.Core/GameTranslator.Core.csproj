@@ -7,10 +7,14 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
     <!-- The package only copies its models next to this library, not next to the app, so we copy them ourselves. -->
     <PackageReference Include="RapidOcrNet" Version="4.2.0" GeneratePathProperty="true" ExcludeAssets="build" />
   </ItemGroup>
   <ItemGroup>
     <None Include="$(PkgRapidOcrNet)/models/v5/*" Link="ocr/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Text/glossary.json" LogicalName="glossary.json" />
   </ItemGroup>
 </Project>
