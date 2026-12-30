@@ -44,10 +44,19 @@ public sealed class TextPipeline(ITextRecognizer recognizer, ITranslator transla
         var normal = WithoutAllCapitals(sentence);
         if (cache.TryGet(normal, out var remembered)) return remembered;
 
-        var arabic = translator.Translate(normal, ct);
+        var arabic = WithEndMark(translator.Translate(normal, ct), sentence);
         cache.Add(normal, arabic);
         return arabic;
     }
+
+    /// <summary>The model sometimes drops the last mark, which would run two sentences together.</summary>
+    private static string WithEndMark(string arabic, string english) =>
+        arabic.Length == 0 || !char.IsLetterOrDigit(arabic[^1]) ? arabic : english[^1] switch
+        {
+            '?' => arabic + "؟",
+            '.' or '!' or '…' => arabic + english[^1],
+            _ => arabic,
+        };
 
     /// <summary>Menus are often written in capitals, which the model reads as names or codes.</summary>
     private static string WithoutAllCapitals(string text) =>

@@ -4,10 +4,11 @@
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" Focusable="False" IsHitTestVisible="False">
     <Grid>
-        <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,80" Padding="32,20"
-                CornerRadius="10" Background="#CC000000">
+        <Canvas x:Name="Blocks" />
+        <Border x:Name="MessageBox" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                Margin="0,0,0,80" Padding="28,16" CornerRadius="10" Background="#CC000000">
             <TextBlock x:Name="Message" FlowDirection="RightToLeft" TextWrapping="Wrap" MaxWidth="900"
-                       FontFamily="Segoe UI" FontSize="30" Foreground="White" />
+                       FontFamily="Segoe UI" FontSize="24" Foreground="White" />
         </Border>
     </Grid>
 </Window>

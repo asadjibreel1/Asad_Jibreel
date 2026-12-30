@@ -21,3 +21,13 @@ WM_HOTKEY
 HWND_TOPMOST
 WINDOW_STYLE
 WINDOW_EX_STYLE
+GetDC
+ReleaseDC
+CreateCompatibleDC
+CreateCompatibleBitmap
+SelectObject
+BitBlt
+GetDIBits
+DeleteObject
+DeleteDC
+BI_COMPRESSION

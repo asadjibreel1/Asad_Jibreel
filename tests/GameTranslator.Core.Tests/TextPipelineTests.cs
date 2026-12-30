@@ -8,10 +8,12 @@ namespace GameTranslator.Core.Tests;
 internal sealed class FakeTranslator : ITranslator
 {
     public List<string> Asked { get; } = [];
+    public Dictionary<string, string> Answers { get; } = [];
     public string Translate(string sentence, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Asked.Add(sentence);
+        if (Answers.TryGetValue(sentence, out var answer)) return answer;
         return sentence.Contains("boom") ? throw new InvalidOperationException("model failed") : $"<{sentence}>";
     }
 }
@@ -67,6 +69,17 @@ public class TextPipelineTests
 
     [Fact]
     public void The_colon_after_a_speaker_or_label_is_kept() => Assert.Equal("اكتملت المهمة: <The Lost Sword>", Arabic("Quest completed: The Lost Sword"));
+
+    [Theory]
+    [InlineData("Run away.", "اهرب", "اهرب.")]
+    [InlineData("Who is he?", "من هو", "من هو؟")]
+    [InlineData("Run away!", "اهرب!", "اهرب!")]
+    [InlineData("Run away", "اهرب", "اهرب")]
+    public void The_end_mark_is_put_back_when_the_model_drops_it(string en, string fromModel, string ar)
+    {
+        _translator.Answers[en] = fromModel;
+        Assert.Equal(ar, Arabic(en));
+    }
 
     [Fact]
     public void All_capitals_are_translated_as_a_normal_sentence()

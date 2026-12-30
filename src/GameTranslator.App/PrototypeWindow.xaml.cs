@@ -1,109 +1,118 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using GameTranslator.App.Capture;
 using GameTranslator.App.Input;
-using GameTranslator.App.Overlay;
-using GameTranslator.App.Windowing;
 using GameTranslator.Core;
 using GameTranslator.Core.Settings;
+using GameTranslator.Core.Translation;
 
 namespace GameTranslator.App;
 
-/// <summary>Throwaway screen that proves capture and overlay work on a real game. Replaced by the tray app in Task 7.</summary>
+/// <summary>Test build screen. Replaced by the tray app in Task 7.</summary>
 public partial class PrototypeWindow : Window
 {
-    private static readonly string Samples = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "samples");
-
     private readonly HotkeyService _hotkeys = new();
-    private readonly FullscreenConverter _converter = new();
-    private readonly OverlayWindow _overlay = new();
-    private ScreenCapture? _capture;
-    private bool _busy;
+    private readonly TranslateController _controller = new();
+    private readonly HttpClient _http = new();
+    private readonly CancellationTokenSource _closing = new();
+    private readonly ModelStore _model;
 
     public PrototypeWindow()
     {
         InitializeComponent();
-        Directory.CreateDirectory(Samples);
-        _hotkeys.Pressed += async _ => await OnPressedAsync();
+        _model = new ModelStore(AppFolder.Model, _http);
+        _controller.Report += text => LastRun.Text = text;
+        _controller.Captured += SavePicture;
+        _hotkeys.Pressed += async _ => await _controller.PressAsync();
+        Loaded += async (_, _) => await StartAsync();
+    }
+
+    private async Task StartAsync()
+    {
+        if (!_model.IsReady)
+        {
+            Status.Text = "أول مرة لازم ننزّل ملفات الترجمة. بعدها التطبيق بيشتغل بدون إنترنت.";
+            Download.Visibility = Visibility.Visible;
+            return;
+        }
+
+        Status.Text = "عم بجهّز الترجمة...";
+        try { await _controller.WarmUpAsync(); }
+        catch (Exception error)
+        {
+            AppFolder.LogError(error);
+            Status.Text = $"ما قدرت أشغّل الترجمة: {error.Message}";
+            return;
+        }
         Status.Text = _hotkeys.Register(HotkeyId.Translate, new Hotkey(Ctrl: true, Alt: true, Shift: false, "T"))
-            ? "جاهز."
+            ? "جاهز. خلي هالشاشة مفتوحة، وافتح اللعبة، واكبس Ctrl + Alt + T. كبسة ثانية بتخفي الترجمة."
             : "الزر Ctrl + Alt + T مستخدم من برنامج ثاني. سكّره وشغّل النسخة من جديد.";
     }
 
-    private async Task OnPressedAsync()
+    private async void DownloadModel(object sender, RoutedEventArgs e)
     {
-        if (_busy) return;
-        if (_overlay.IsVisible) { _overlay.Hide(); return; }
-
-        _busy = true;
+        Download.Visibility = Visibility.Collapsed;
+        Progress.Visibility = Visibility.Visible;
         try
         {
-            var game = ForegroundWindow.Get();
-            var name = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-            var conversion = await _converter.EnsureBorderlessAsync(game);
-
-            // Capture and overlay are checked apart, so one failing still shows whether the other works.
-            var clock = Stopwatch.StartNew();
-            var captured = await TryCaptureAsync(game, $"{name}.png");
-            var capture = captured ? $"{clock.ElapsedMilliseconds} ms" : "فشل، التفاصيل بملف errors.txt";
-
-            var report = $"الالتقاط: {capture}\nملء الشاشة: {conversion}\nمخفي عن الالتقاط: {(_overlay.ExcludedFromCapture ? "نعم" : "لا")}";
-            _overlay.SetMessage($"الترجمة رح تظهر هون\n{report}");
-            _overlay.ShowOver(ForegroundWindow.MonitorArea(game));
-            Status.Text = report;
-
-            // A second picture with the box on screen: the box must not appear in it.
-            await Task.Delay(300);
-            if (captured) await TryCaptureAsync(game, $"{name}-with-box.png");
+            var progress = new Progress<double>(done =>
+            {
+                Progress.Value = done;
+                Status.Text = $"عم بنزّل ملفات الترجمة... {done:P0}";
+            });
+            await Task.Run(() => _model.DownloadAsync(progress, _closing.Token));
         }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested) { return; }
         catch (Exception error)
         {
-            Log(error);
-            Status.Text = $"صار خطأ: {error.Message}\nالتفاصيل بملف errors.txt بمجلد الصور.";
+            AppFolder.LogError(error);
+            Status.Text = $"ما زبط التنزيل: {error.Message}\nتأكد من الإنترنت وجرّب مرة ثانية.";
+            Download.Visibility = Visibility.Visible;
+            return;
         }
-        finally { _busy = false; }
+        finally { Progress.Visibility = Visibility.Collapsed; }
+        await StartAsync();
     }
 
-    private async Task<bool> TryCaptureAsync(nint game, string fileName)
+    private async void SavePicture(Frame frame)
     {
+        if (KeepPictures.IsChecked != true) return;
         try
         {
-            _capture ??= new ScreenCapture();
-            await SaveAsync(await _capture.CaptureMonitorAsync(game, CancellationToken.None), fileName);
-            return true;
+            await Task.Run(() =>
+            {
+                Directory.CreateDirectory(AppFolder.Samples);
+                var bitmap = BitmapSource.Create(frame.Width, frame.Height, 96, 96, PixelFormats.Bgr32, null, frame.Bgra, frame.Stride);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var file = File.Create(Path.Combine(AppFolder.Samples, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}.png"));
+                encoder.Save(file);
+            });
         }
-        catch (Exception error)
-        {
-            Log(error);
-            return false;
-        }
+        catch (Exception error) { AppFolder.LogError(error); }
     }
 
-    private static void Log(Exception error) =>
-        File.AppendAllText(Path.Combine(Samples, "errors.txt"), $"{DateTime.Now:u} {error}\n\n");
-
-    private static Task SaveAsync(Frame frame, string name) => Task.Run(() =>
+    private void OpenSamples(object sender, RoutedEventArgs e)
     {
-        var bitmap = BitmapSource.Create(frame.Width, frame.Height, 96, 96, PixelFormats.Bgr32, null, frame.Bgra, frame.Stride);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var file = File.Create(Path.Combine(Samples, name));
-        encoder.Save(file);
-    });
+        Directory.CreateDirectory(AppFolder.Samples);
+        Process.Start(new ProcessStartInfo(AppFolder.Samples) { UseShellExecute = true });
+    }
 
-    private void OpenSamples(object sender, RoutedEventArgs e) =>
-        Process.Start(new ProcessStartInfo(Samples) { UseShellExecute = true });
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        _closing.Cancel();
+        base.OnClosing(e);
+    }
 
     protected override void OnClosed(EventArgs e)
     {
-        _overlay.Close();
-        _converter.RestoreAll();
         _hotkeys.Dispose();
-        _capture?.Dispose();
+        _controller.Dispose();
+        _http.Dispose();
         base.OnClosed(e);
     }
 }

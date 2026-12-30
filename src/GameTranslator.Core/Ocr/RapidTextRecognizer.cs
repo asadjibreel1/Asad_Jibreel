@@ -8,6 +8,9 @@ namespace GameTranslator.Core.Ocr;
 /// <summary>Reads text with the PaddleOCR models that ship inside RapidOcrNet. Runs on the CPU.</summary>
 public sealed class RapidTextRecognizer : ITextRecognizer, IDisposable
 {
+    /// <summary>The library's own limit is 1024, which loses small text on a full HD screen.</summary>
+    private const int LongestSide = 1920;
+
     private readonly RapidOcr _ocr = new();
 
     public RapidTextRecognizer()
@@ -24,16 +27,26 @@ public sealed class RapidTextRecognizer : ITextRecognizer, IDisposable
 
     public async Task<IReadOnlyList<OcrLine>> RecognizeAsync(Frame frame, CancellationToken ct)
     {
-        var pixels = GCHandle.Alloc(frame.Bgra, GCHandleType.Pinned);
+        var pixels = GCHandle.Alloc(Opaque(frame.Bgra), GCHandleType.Pinned);
         try
         {
             using var bitmap = new SKBitmap();
             var info = new SKImageInfo(frame.Width, frame.Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
             bitmap.InstallPixels(info, pixels.AddrOfPinnedObject(), frame.Stride);
-            var result = await _ocr.DetectAsync(bitmap, RapidOcrOptions.Default, null, ct);
+            // The library also enlarges pictures up to this size, so never ask for more than the picture has.
+            var options = RapidOcrOptions.Default with { ImgResize = Math.Min(LongestSide, Math.Max(frame.Width, frame.Height)) };
+            var result = await _ocr.DetectAsync(bitmap, options, null, ct);
             return Array.ConvertAll(result.TextBlocks.ToArray(), ToLine);
         }
         finally { pixels.Free(); }
+    }
+
+    /// <summary>Captures do not promise a useful alpha, and the library would blend the picture away with it.</summary>
+    private static byte[] Opaque(byte[] bgra)
+    {
+        var copy = (byte[])bgra.Clone();
+        for (var i = 3; i < copy.Length; i += 4) copy[i] = 255;
+        return copy;
     }
 
     private static OcrLine ToLine(RapidOcrNet.TextBlock block)

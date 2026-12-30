@@ -23,6 +23,15 @@ public class LineGrouperTests
     }
 
     [Fact]
+    public void Joins_a_line_that_was_read_word_by_word()
+    {
+        var b = Assert.Single(LineGrouper.Group([
+            L("cold.", 310, 138, 80), L("Rest", 100, 102, 70), L("here", 184, 100, 72), L("a while.", 270, 101, 110),
+            L("It is", 100, 136, 80), L("dark and", 190, 137, 110)]));
+        Assert.Equal("Rest here a while. It is dark and cold.", b.Text);
+    }
+
+    [Fact]
     public void Keeps_menu_items_apart() =>
         Assert.Equal(3, LineGrouper.Group([L("Continue", 100, 100, 120), L("Options", 100, 170, 110), L("Quit", 100, 240, 60)]).Count);
 

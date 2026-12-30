@@ -1,11 +1,18 @@
 <Window x:Class="GameTranslator.App.PrototypeWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="مترجم الألعاب - نسخة تجريبية" SizeToContent="Height" Width="460" ResizeMode="CanMinimize"
+        Title="مترجم الألعاب - نسخة تجريبية 2" SizeToContent="Height" Width="500" ResizeMode="CanMinimize"
         FontFamily="Segoe UI" FontSize="16" WindowStartupLocation="CenterScreen">
     <StackPanel Margin="24" FlowDirection="RightToLeft">
-        <TextBlock TextWrapping="Wrap" Text="خلي هالشاشة مفتوحة، وافتح اللعبة، واكبس Ctrl + Alt + T. كبسة ثانية بتخفي المربع." />
-        <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,16,0,0" Foreground="#555" />
-        <Button Content="افتح مجلد الصور" Margin="0,16,0,0" Padding="12,8" Click="OpenSamples" />
+        <TextBlock x:Name="Status" TextWrapping="Wrap" FontWeight="SemiBold" />
+        <ProgressBar x:Name="Progress" Height="8" Margin="0,12,0,0" Maximum="1" Visibility="Collapsed" />
+        <Button x:Name="Download" Content="نزّل ملفات الترجمة (حوالي 370 ميجا، مرة وحدة)" Margin="0,16,0,0" Padding="12,8"
+                Visibility="Collapsed" Click="DownloadModel" />
+        <TextBlock x:Name="LastRun" TextWrapping="Wrap" Margin="0,16,0,0" Foreground="#555" />
+        <CheckBox x:Name="KeepPictures" Margin="0,16,0,0" IsChecked="True"
+                  Content="احفظ صورة الشاشة مع كل ترجمة (على جهازي بس)" />
+        <Button Content="افتح مجلد الصور" Margin="0,12,0,0" Padding="12,8" Click="OpenSamples" />
+        <TextBlock TextWrapping="Wrap" Margin="0,16,0,0" FontSize="13" Foreground="#777"
+                   Text="التطبيق بيقرأ صورة الشاشة بس وما بيلمس ملفات اللعبة. ما بنقدر نضمن كيف بتتعامل معه أنظمة منع الغش بألعاب الأونلاين." />
     </StackPanel>
 </Window>

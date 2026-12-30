@@ -5,15 +5,18 @@ namespace GameTranslator.Core.Text;
 /// <summary>Joins wrapped lines into paragraphs and drops recognizer noise such as icons and counters.</summary>
 public static partial class LineGrouper
 {
-    private const float MinConfidence = 0.5f;
+    /// <summary>English lines score above 0.9. Arabic and icons misread as Latin letters stay below 0.8.</summary>
+    private const float MinConfidence = 0.8f;
     private const double MaxGapToLineHeight = 0.6;
     private const double MaxHeightDifference = 0.3;
     private const double MinHorizontalOverlap = 0.5;
+    private const double MinSharedHeight = 0.6;
+    private const double MaxWordGapToLineHeight = 0.8;
 
     public static IReadOnlyList<TextBlock> Group(IReadOnlyList<OcrLine> lines)
     {
         var paragraphs = new List<List<OcrLine>>();
-        foreach (var line in lines.Where(IsText).OrderBy(l => l.Bounds.Y).ThenBy(l => l.Bounds.X))
+        foreach (var line in JoinFragments(lines.Where(l => l.Confidence >= MinConfidence)).Where(l => TwoLetters().IsMatch(l.Text)))
         {
             var paragraph = paragraphs.FirstOrDefault(p => Continues(p[^1].Bounds, line.Bounds));
             if (paragraph is null) paragraphs.Add([line]);
@@ -22,8 +25,37 @@ public static partial class LineGrouper
         return paragraphs.ConvertAll(ToBlock);
     }
 
-    private static bool IsText(OcrLine line) =>
-        line.Confidence >= MinConfidence && TwoLetters().IsMatch(line.Text);
+    /// <summary>
+    /// The reader sometimes returns a line word by word. Joins neighbours on the same line, from left to right,
+    /// and returns the lines from top to bottom.
+    /// </summary>
+    private static IEnumerable<OcrLine> JoinFragments(IEnumerable<OcrLine> fragments)
+    {
+        var lines = new List<OcrLine>();
+        foreach (var fragment in fragments.OrderBy(f => f.Bounds.X))
+        {
+            var left = lines.FindIndex(l => IsNextWord(l.Bounds, fragment.Bounds));
+            if (left < 0) lines.Add(fragment);
+            else lines[left] = new OcrLine($"{lines[left].Text.Trim()} {fragment.Text.Trim()}",
+                Union(lines[left].Bounds, fragment.Bounds), Math.Min(lines[left].Confidence, fragment.Confidence));
+        }
+        return lines.OrderBy(l => l.Bounds.Y).ThenBy(l => l.Bounds.X);
+    }
+
+    private static bool IsNextWord(PixelRect left, PixelRect right)
+    {
+        var height = Math.Min(left.Height, right.Height);
+        var sharedHeight = Math.Min(left.Y + left.Height, right.Y + right.Height) - Math.Max(left.Y, right.Y);
+        var gap = right.X - (left.X + left.Width);
+        return sharedHeight > MinSharedHeight * height && gap > -height && gap < MaxWordGapToLineHeight * height;
+    }
+
+    private static PixelRect Union(PixelRect a, PixelRect b)
+    {
+        int left = Math.Min(a.X, b.X), top = Math.Min(a.Y, b.Y);
+        return new PixelRect(left, top,
+            Math.Max(a.X + a.Width, b.X + b.Width) - left, Math.Max(a.Y + a.Height, b.Y + b.Height) - top);
+    }
 
     private static bool Continues(PixelRect above, PixelRect below)
     {
@@ -39,13 +71,9 @@ public static partial class LineGrouper
 
     private static TextBlock ToBlock(List<OcrLine> lines)
     {
-        var left = lines.Min(l => l.Bounds.X);
-        var top = lines.Min(l => l.Bounds.Y);
-        var right = lines.Max(l => l.Bounds.X + l.Bounds.Width);
-        var bottom = lines.Max(l => l.Bounds.Y + l.Bounds.Height);
         return new TextBlock(
             string.Join(' ', lines.Select(l => l.Text.Trim())),
-            new PixelRect(left, top, right - left, bottom - top),
+            lines.Select(l => l.Bounds).Aggregate(Union),
             (int)Math.Round(lines.Average(l => l.Bounds.Height)));
     }
 
